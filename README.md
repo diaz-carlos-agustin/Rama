@@ -16,7 +16,8 @@ Funciona en el navegador y guarda todo en el teléfono: no tiene servidor propio
 | --- | --- |
 | `index.html` | Estructura y política de seguridad |
 | `estilos.css` | Estilos, claro y oscuro |
-| `app.js` | Toda la lógica |
+| `js/main.js` | Arranque y conexión entre módulos |
+| `js/` (otros 13) | Un módulo por función: datos, árbol de ramas, conversación, modelos, OpenRouter, etc. |
 | `sw.js` | Uso sin conexión; cambiar el nombre de `CACHE` en cada versión |
 | `manifest.webmanifest`, `icono-*.png` | Instalación |
 | `docs/auditoria.md` | Fallas corregidas, reglas del código y pruebas de aceptación |
