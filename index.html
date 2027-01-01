@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <title>Rama</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://openrouter.ai; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1214" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icono-192.png" type="image/png">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Barra superior del Chat -->
+    <header class="barra-top">
+      <button id="btn-abrir-chats" class="btn-icono" aria-label="Chats">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+      <button id="btn-abrir-modelos" class="btn-modelo-top" aria-label="Elegir modelo">
+        <span class="nombre-modelo" id="top-modelo-nombre">Cargando…</span>
+        <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button id="btn-abrir-ramas" class="btn-icono" aria-label="Ramas">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 4v16M6 12c0-4 10-2 10-8M16 4v4"/><circle cx="6" cy="4" r="2"/><circle cx="6" cy="20" r="2"/><circle cx="16" cy="4" r="2"/></svg>
+      </button>
+    </header>
+
+    <!-- Franjas dinámicas -->
+    <div id="franja-demo" class="franja-estado acento oculto">
+      <span>Modo demo · Respuestas simuladas</span>
+      <button id="btn-demo-clave">Cargar clave</button>
+    </div>
+    <div id="franja-memoria" class="franja-estado error oculto">
+      <span>No se puede guardar en este navegador. Los datos se pierden al cerrar.</span>
+    </div>
+    <div id="franja-offline" class="franja-estado oculto">
+      <span>Estás sin conexión. Tus chats siguen acá.</span>
+    </div>
+    <div id="franja-rama-nueva" class="franja-estado acento oculto">
+      <span>Rama nueva desde acá</span>
+      <button id="btn-cancelar-rama">Cancelar</button>
+    </div>
+
+    <!-- Lista de mensajes -->
+    <div class="marco-chat">
+      <main id="zona-chat" class="zona-chat" aria-label="Conversación"></main>
+      <button id="btn-ir-final" class="oculto">Ir al final</button>
+    </div>
+    <div id="anuncio" class="solo-lector" aria-live="polite"></div>
+
+    <!-- Zona de escritura -->
+    <footer class="zona-entrada">
+      <div id="adjuntos-pendientes" class="adjuntos-pendientes oculto"></div>
+      <div class="caja-entrada">
+        <button id="btn-abrir-adjuntar" class="btn-icono" aria-label="Adjuntar">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <textarea id="campo-texto" rows="1" placeholder="Escribí un mensaje" aria-label="Mensaje"></textarea>
+        <button id="btn-dictar" class="btn-icono" aria-label="Dictar">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button id="btn-enviar" class="btn-enviar oculto" aria-label="Enviar">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+        </button>
+        <button id="btn-detener" class="btn-detener oculto">Detener</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Aviso breve -->
+  <div id="aviso-breve" role="status" aria-live="polite" inert>
+    <span id="aviso-texto"></span>
+    <button id="aviso-accion" class="oculto"></button>
+  </div>
+
+  <!-- Fondo oscurecido para hojas y diálogos -->
+  <div id="capa-fondo" class="capa-fondo"></div>
+
+  <!-- 1. Pantalla: Bienvenida -->
+  <section id="capa-bienvenida" class="pantalla" aria-label="Bienvenida">
+    <div class="capa-cuerpo">
+      <div class="bienvenida-box">
+        <div class="marca-bienvenida">
+          <svg class="ico" style="width:36px;height:36px;color:var(--acento)" viewBox="0 0 24 24">
+            <path d="M7 20V4M7 13c0-4 9-2 9-9"/>
+            <circle cx="7" cy="4" r="2"/><circle cx="7" cy="20" r="2"/><circle cx="16" cy="4" r="2"/>
+          </svg>
+          <h1>Rama</h1>
+        </div>
+        <p class="ayuda">Chat con OpenRouter y ramas en cualquier mensaje.</p>
+        <div id="bienvenida-con-clave" class="capa-grupo">
+          <div>
+            <label class="etiqueta" for="bienvenida-clave">Clave de OpenRouter</label>
+            <input id="bienvenida-clave" class="campo" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-...">
+          </div>
+          <p class="ayuda">Queda guardada en este teléfono y solo se envía a OpenRouter. Usá una clave exclusiva, con límite de gasto.</p>
+          <button id="btn-bienvenida-probar" class="btn-primario">Probar clave</button>
+        </div>
+        <p id="bienvenida-sin-clave" class="ayuda oculto">En esta vista previa solo funciona la demo. La conexión con tu clave se activa cuando publicás la app en una dirección HTTPS.</p>
+        <button id="btn-bienvenida-demo" class="btn-secundario" style="width:100%">Entrar en modo demo</button>
+        <p id="bienvenida-estado" class="ayuda" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Pantalla: Chats -->
+  <section id="capa-chats" class="pantalla" aria-label="Chats">
+    <div class="pantalla-cabecera">
+      <h2 class="titulo-capa">Chats</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo">
+      <input id="buscar-chats" class="campo" type="search" placeholder="Buscar chats">
+      <button id="btn-chat-nuevo" class="btn-primario">Chat nuevo</button>
+      <div id="lista-chats" class="lista"></div>
+    </div>
+    <div class="capa-pie">
+      <button id="btn-abrir-ajustes" class="fila">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span class="fila-texto"><span class="fila-titulo">Ajustes</span></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- 3. Hoja: Acciones de un chat -->
+  <section id="capa-acciones-chat" class="hoja" aria-label="Acciones del chat">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa" id="acciones-chat-titulo">Chat</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo" style="gap:4px">
+      <button id="acc-chat-renombrar" class="fila"><span class="fila-titulo">Renombrar</span></button>
+      <button id="acc-chat-fijar" class="fila"><span class="fila-titulo" id="acc-chat-fijar-txt">Fijar</span></button>
+      <button id="acc-chat-exportar" class="fila"><span class="fila-titulo">Exportar</span></button>
+      <button id="acc-chat-eliminar" class="fila" style="color:var(--error)"><span class="fila-titulo">Eliminar</span></button>
+    </div>
+  </section>
+
+  <!-- 4. Hoja completa: Modelos -->
+  <section id="capa-modelos" class="hoja completa" aria-label="Modelos">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa" id="modelos-titulo">Modelos</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo">
+      <input id="buscar-modelos" class="campo" type="search" placeholder="Buscar modelo">
+      <div class="filtros" id="filtros-modelos">
+        <button class="filtro activo" data-filtro="todos">Todos</button>
+        <button class="filtro" data-filtro="gratis">Gratis</button>
+        <button class="filtro" data-filtro="favoritos">Favoritos</button>
+        <button class="filtro" data-filtro="imagenes">Con imágenes</button>
+      </div>
+      <p class="ayuda">Precio de entrada / salida por millón de tokens.</p>
+      <div id="lista-modelos" class="lista"></div>
+    </div>
+  </section>
+
+  <!-- 5. Hoja completa: Ramas -->
+  <section id="capa-ramas" class="hoja completa" aria-label="Ramas">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa">Ramas</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo">
+      <p class="ayuda">Tocá una rama para cambiar. La rama actual está marcada.</p>
+      <div id="lista-ramas" class="lista"></div>
+    </div>
+  </section>
+
+  <!-- 6. Hoja media: Acciones del mensaje -->
+  <section id="capa-acciones-msg" class="hoja" aria-label="Acciones del mensaje">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa">Mensaje</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo" style="gap:4px">
+      <button id="acc-msg-copiar" class="fila"><span class="fila-titulo">Copiar</span></button>
+      <button id="acc-msg-rama" class="fila"><span class="fila-titulo">Abrir rama desde acá</span></button>
+      <button id="acc-msg-editar" class="fila"><span class="fila-titulo">Editar</span></button>
+      <button id="acc-msg-regenerar" class="fila"><span class="fila-titulo">Regenerar</span></button>
+      <button id="acc-msg-regenerar-otro" class="fila"><span class="fila-titulo">Regenerar con otro modelo</span></button>
+      <button id="acc-msg-escuchar" class="fila"><span class="fila-titulo">Escuchar</span></button>
+      <button id="acc-msg-eliminar" class="fila" style="color:var(--error)"><span class="fila-titulo">Eliminar</span></button>
+    </div>
+  </section>
+
+  <!-- 7. Hoja media: Adjuntar -->
+  <section id="capa-adjuntar" class="hoja" aria-label="Adjuntar">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa">Adjuntar</h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo" style="gap:8px">
+      <button id="adj-camara" class="fila">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        <span class="fila-texto"><span class="fila-titulo">Cámara</span></span>
+      </button>
+      <button id="adj-fotos" class="fila">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M21 15l-5-5-6 6-3-3-4 4"/></svg>
+        <span class="fila-texto"><span class="fila-titulo">Fotos</span></span>
+      </button>
+      <button id="adj-archivo" class="fila">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+        <span class="fila-texto"><span class="fila-titulo">Archivo</span><span class="fila-detalle">PDF o texto</span></span>
+      </button>
+      <div class="separador"></div>
+      <label class="switch-fila">
+        <span class="fila-texto">
+          <span class="fila-titulo">Buscar en la web</span>
+          <span class="fila-detalle">Desde US$ 0,007 por búsqueda</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="chk-buscar-web">
+          <span class="switch-pista"></span>
+          <span class="switch-bolita"></span>
+        </span>
+      </label>
+      <input type="file" id="input-camara" accept="image/*" capture="environment" class="oculto">
+      <input type="file" id="input-fotos" accept="image/*" multiple class="oculto">
+      <input type="file" id="input-archivo" accept=".pdf,.txt,.md,.json,.csv" class="oculto">
+    </div>
+  </section>
+
+  <!-- 8. Pantalla: Ajustes -->
+  <section id="capa-ajustes" class="pantalla" aria-label="Ajustes">
+    <div class="pantalla-cabecera">
+      <button class="btn-icono btn-cerrar-capa" aria-label="Volver">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="titulo-capa">Ajustes</h2>
+    </div>
+    <div class="capa-cuerpo">
+      <div class="lista">
+        <button id="aj-clave-gasto" class="fila">
+          <span class="fila-texto"><span class="fila-titulo">Clave y gasto</span><span class="fila-detalle" id="aj-clave-resumen">Modo demo</span></span>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button id="aj-instrucciones" class="fila">
+          <span class="fila-texto"><span class="fila-titulo">Instrucciones</span><span class="fila-detalle" id="aj-inst-resumen">Sin instrucción activa</span></span>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <button id="aj-modelo-inicial" class="fila">
+          <span class="fila-texto"><span class="fila-titulo">Modelo inicial</span><span class="fila-detalle" id="aj-modelo-resumen"></span></span>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <div class="separador"></div>
+        <div class="bloque">
+          <span class="etiqueta" style="margin:0">Apariencia</span>
+          <div class="filtros" id="filtros-tema">
+            <button class="filtro" data-tema="sistema">Sistema</button>
+            <button class="filtro" data-tema="claro">Claro</button>
+            <button class="filtro" data-tema="oscuro">Oscuro</button>
+          </div>
+        </div>
+        <div class="bloque">
+          <span class="etiqueta" style="margin:0">Voz</span>
+          <p class="ayuda">Dictado y lectura usan las funciones del navegador en español (es-AR), sin costo de OpenRouter.</p>
+          <label class="switch-fila" style="min-height:44px;padding:0">
+            <span class="fila-titulo">Leer respuestas en voz alta</span>
+            <span class="switch">
+              <input type="checkbox" id="chk-voz-auto">
+              <span class="switch-pista"></span>
+              <span class="switch-bolita"></span>
+            </span>
+          </label>
+        </div>
+        <div class="separador"></div>
+        <button id="aj-datos" class="fila">
+          <span class="fila-texto"><span class="fila-titulo">Datos</span><span class="fila-detalle" id="aj-datos-resumen">Copia y restauración</span></span>
+          <svg class="ico" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. Pantalla: Clave y gasto -->
+  <section id="capa-clave" class="pantalla" aria-label="Clave y gasto">
+    <div class="pantalla-cabecera">
+      <button class="btn-icono btn-cerrar-capa" aria-label="Volver">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="titulo-capa">Clave y gasto</h2>
+    </div>
+    <div class="capa-cuerpo">
+      <div class="bloque" id="bloque-clave">
+        <label class="etiqueta" for="input-clave-ajustes">Clave de OpenRouter</label>
+        <input id="input-clave-ajustes" class="campo" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-...">
+        <p class="ayuda">Queda guardada en este teléfono y solo se envía a OpenRouter. Quien lo use desbloqueado podría aprovecharla: ponele un límite de gasto.</p>
+        <div style="display:flex;gap:8px">
+          <button id="btn-probar-clave" class="btn-primario" style="flex:1">Probar clave</button>
+          <button id="btn-borrar-clave" class="btn-peligro">Borrar</button>
+        </div>
+        <p id="clave-info-limite" class="ayuda num" role="status"></p>
+      </div>
+      <div class="bloque">
+        <span class="etiqueta" style="margin:0" id="gasto-titulo">Gasto del mes</span>
+        <div class="dato-par"><span>Total estimado</span><strong id="gasto-mes-total" class="num">US$ 0,0000</strong></div>
+        <div class="separador"></div>
+        <span class="ayuda">Por modelo</span>
+        <div id="gasto-por-modelo" class="lista"></div>
+        <div class="separador"></div>
+        <span class="ayuda">Por chat</span>
+        <div id="gasto-por-chat" class="lista"></div>
+        <p class="ayuda">Es lo registrado en este teléfono. Las respuestas cortadas pueden no figurar: el total oficial está en openrouter.ai/activity.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. Pantalla: Instrucciones -->
+  <section id="capa-instrucciones" class="pantalla" aria-label="Instrucciones">
+    <div class="pantalla-cabecera">
+      <button class="btn-icono btn-cerrar-capa" aria-label="Volver">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="titulo-capa">Instrucciones</h2>
+    </div>
+    <div class="capa-cuerpo">
+      <button id="btn-nueva-instruccion" class="btn-primario">Nueva instrucción</button>
+      <p class="ayuda">Tocá una para usarla o quitarla en este chat.</p>
+      <div id="lista-instrucciones" class="lista"></div>
+    </div>
+  </section>
+
+  <!-- 11. Pantalla: Datos -->
+  <section id="capa-datos" class="pantalla" aria-label="Datos">
+    <div class="pantalla-cabecera">
+      <button class="btn-icono btn-cerrar-capa" aria-label="Volver">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <h2 class="titulo-capa">Datos</h2>
+    </div>
+    <div class="capa-cuerpo">
+      <div class="bloque">
+        <div class="dato-par"><span>Espacio usado</span><strong id="datos-espacio" class="num">Calculando…</strong></div>
+        <div class="dato-par"><span>Protegido contra borrado automático</span><strong id="datos-protegido">…</strong></div>
+        <div class="dato-par"><span>Última copia</span><strong id="datos-ultima-copia">Nunca</strong></div>
+        <p id="datos-aviso-copia" class="ayuda oculto" style="color:var(--acento)">Pasaron más de 30 días sin hacer una copia.</p>
+      </div>
+      <div class="bloque">
+        <p class="ayuda">La copia incluye chats, ramas, instrucciones y adjuntos. No incluye tu clave de OpenRouter.</p>
+        <button id="btn-exportar-todo" class="btn-primario">Exportar copia</button>
+        <button id="btn-restaurar-copia" class="btn-secundario" style="width:100%">Restaurar copia</button>
+        <input type="file" id="input-restaurar" accept=".json,application/json" class="oculto">
+      </div>
+      <div class="bloque">
+        <p class="ayuda">Eliminar todos los chats, ramas, adjuntos, instrucciones y gastos de este teléfono.</p>
+        <button id="btn-borrar-todo" class="btn-peligro" style="width:100%">Borrar todo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12. Hoja: menú de una rama o de una instrucción -->
+  <section id="capa-menu" class="hoja" aria-labelledby="menu-titulo">
+    <div class="hoja-cabecera">
+      <h2 class="titulo-capa" id="menu-titulo"></h2>
+      <button class="btn-icono btn-cerrar-capa" aria-label="Cerrar">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="capa-cuerpo" style="gap:4px" id="menu-lista"></div>
+  </section>
+
+  <!-- Diálogo reutilizable (renombrar, instrucciones, confirmaciones) -->
+  <section id="capa-dialogo" class="dialogo" aria-labelledby="dialogo-titulo">
+    <h2 class="titulo-capa" style="white-space:normal;flex:none" id="dialogo-titulo"></h2>
+    <p id="dialogo-desc" class="ayuda oculto"></p>
+    <div id="dialogo-campo-nombre">
+      <label class="etiqueta" id="dialogo-etiqueta-nombre" for="dialogo-input"></label>
+      <input id="dialogo-input" class="campo" type="text" autocomplete="off">
+    </div>
+    <div id="dialogo-campo-texto">
+      <label class="etiqueta" id="dialogo-etiqueta-texto" for="dialogo-textarea"></label>
+      <textarea id="dialogo-textarea" class="campo" rows="4"></textarea>
+    </div>
+    <div class="dialogo-acciones">
+      <button id="dialogo-cancelar" class="btn-texto"></button>
+      <button id="dialogo-aceptar" class="btn-primario btn-auto"></button>
+    </div>
+  </section>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
